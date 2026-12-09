@@ -5,6 +5,7 @@ import { SortLink } from '@/components/orders/sort-link';
 import { PageHeader } from '@/components/ui/page-header';
 import { Pagination } from '@/components/ui/pagination';
 import { getDb } from '@/db/client';
+import { ORDER_STATUSES } from '@/db/schema';
 import type { SearchParams } from '@/lib/query-string';
 import { listOrdersSchema } from '@/modules/orders/orders.schema';
 import { listOrders } from '@/modules/orders/orders.service';
@@ -34,6 +35,40 @@ export default async function OrdersPage({
           </Link>
         }
       />
+      <form action="/orders" method="get" className="mb-4 flex flex-wrap items-end gap-3">
+        <div className="w-full max-w-sm">
+          <label htmlFor="search" className="mb-1 block text-sm font-medium text-slate-700">
+            Search orders
+          </label>
+          <input
+            id="search"
+            name="search"
+            type="search"
+            maxLength={120}
+            placeholder="Order number or customer"
+            defaultValue={query.search ?? ''}
+            className="input"
+          />
+        </div>
+        <div className="w-full max-w-48">
+          <label htmlFor="status" className="mb-1 block text-sm font-medium text-slate-700">
+            Status
+          </label>
+          <select id="status" name="status" defaultValue={query.status ?? ''} className="input">
+            <option value="">All statuses</option>
+            {ORDER_STATUSES.map((status) => (
+              <option key={status} value={status}>
+                {status}
+              </option>
+            ))}
+          </select>
+        </div>
+        <input type="hidden" name="sort" value={query.sort} />
+        <input type="hidden" name="direction" value={query.direction} />
+        <button type="submit" className="btn btn-primary">
+          Apply filters
+        </button>
+      </form>
       <OrderTable
         orders={page.items}
         dateHeader={

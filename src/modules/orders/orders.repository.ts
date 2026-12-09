@@ -1,4 +1,4 @@
-import { asc, count, desc, eq } from 'drizzle-orm';
+import { and, asc, count, desc, eq, like, or } from 'drizzle-orm';
 import type { Db } from '@/db/client';
 import { customers, orderItems, orders, orderStatusEvents, users } from '@/db/schema';
 import { offsetOf } from '@/lib/pagination';
@@ -19,15 +19,32 @@ const SORT_COLUMNS = { placedAt: orders.placedAt, total: orders.totalCents } as 
 
 export function findOrderPage(db: Db, input: ListOrdersInput) {
   const order = input.direction === 'asc' ? asc : desc;
+  const where = and(
+    input.status ? eq(orders.status, input.status) : undefined,
+    input.search
+      ? or(
+          like(orders.orderNumber, `%${input.search}%`),
+          like(customers.name, `%${input.search}%`),
+          like(customers.email, `%${input.search}%`),
+        )
+      : undefined,
+  );
   const items = db
     .select(summaryColumns)
     .from(orders)
     .innerJoin(customers, eq(customers.id, orders.customerId))
+    .where(where)
     .orderBy(order(SORT_COLUMNS[input.sort]), order(orders.id))
     .limit(input.pageSize)
     .offset(offsetOf(input))
     .all();
-  const total = db.select({ value: count() }).from(orders).get()?.value ?? 0;
+  const total =
+    db
+      .select({ value: count() })
+      .from(orders)
+      .innerJoin(customers, eq(customers.id, orders.customerId))
+      .where(where)
+      .get()?.value ?? 0;
   return { items, total };
 }
 

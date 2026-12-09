@@ -5,6 +5,11 @@ import { paginationSchema } from '@/lib/pagination';
 export const ORDER_SORT_FIELDS = ['placedAt', 'total'] as const;
 
 export const listOrdersSchema = paginationSchema.extend({
+  search: z.string().trim().max(120).optional(),
+  status: z.preprocess(
+    (value) => (value === '' ? undefined : value),
+    z.enum(ORDER_STATUSES).optional(),
+  ),
   sort: z.enum(ORDER_SORT_FIELDS).default('placedAt'),
   direction: z.enum(['asc', 'desc']).default('desc'),
 });

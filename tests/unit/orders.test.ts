@@ -34,6 +34,41 @@ describe('listOrders', () => {
     );
     expect(totals).toEqual([...totals].sort((a, b) => a - b));
   });
+
+  it('searches order numbers and customer details', () => {
+    const [target] = listOrders(db, query({ pageSize: 100 })).items;
+    expect(target).toBeDefined();
+
+    const byNumber = listOrders(db, query({ search: target!.orderNumber.toLowerCase() }));
+    expect(byNumber.total).toBe(1);
+    expect(byNumber.items[0]?.id).toBe(target!.id);
+
+    const byCustomer = listOrders(db, query({ search: target!.customerName.slice(0, 4) }));
+    expect(byCustomer.items.some((order) => order.id === target!.id)).toBe(true);
+
+    const byEmail = listOrders(db, query({ search: target!.customerEmail, pageSize: 100 }));
+    expect(byEmail.items.some((order) => order.id === target!.id)).toBe(true);
+  });
+
+  it('filters by status and combines it with search', () => {
+    const [target] = listOrders(db, query({ pageSize: 100 })).items;
+    expect(target).toBeDefined();
+
+    const byStatus = listOrders(db, query({ status: target!.status, pageSize: 100 }));
+    expect(byStatus.total).toBeGreaterThan(0);
+    expect(byStatus.items.every((order) => order.status === target!.status)).toBe(true);
+
+    const allStatuses = listOrders(db, query({ status: '', search: target!.orderNumber }));
+    expect(allStatuses.total).toBe(1);
+    expect(allStatuses.items[0]?.id).toBe(target!.id);
+
+    const combined = listOrders(
+      db,
+      query({ status: target!.status, search: target!.orderNumber, pageSize: 100 }),
+    );
+    expect(combined.total).toBe(1);
+    expect(combined.items[0]?.id).toBe(target!.id);
+  });
 });
 
 describe('createOrder', () => {
