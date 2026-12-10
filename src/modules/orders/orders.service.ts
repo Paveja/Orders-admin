@@ -15,16 +15,21 @@ import { orderStatusEmail } from '@/modules/mail/templates';
 import { formatOrderNumber } from './order-number';
 import { canTransition } from './order-status';
 import {
+  findAllOrders,
   findOrderById,
   findOrderHistory,
   findOrderItems,
   findOrderPage,
 } from './orders.repository';
-import type { CreateOrderInput, ListOrdersInput } from './orders.schema';
+import type { CreateOrderInput, ExportOrdersInput, ListOrdersInput } from './orders.schema';
 
 export function listOrders(db: Db, input: ListOrdersInput) {
   const { items, total } = findOrderPage(db, input);
   return toPage(items, total, input);
+}
+
+export function listAllOrders(db: Db, input: ExportOrdersInput) {
+  return findAllOrders(db, input);
 }
 
 export function getOrder(db: Db, id: number) {

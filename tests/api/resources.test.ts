@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { GET as listCustomers, POST as createCustomer } from '@/app/api/customers/route';
 import { PATCH as setStatus } from '@/app/api/orders/[id]/status/route';
+import { GET as exportOrdersCsv } from '@/app/api/orders/export/route';
 import { GET as listOrders, POST as createOrder } from '@/app/api/orders/route';
 import { PATCH as updateUser } from '@/app/api/users/[id]/route';
 import { GET as listUsers, POST as createUser } from '@/app/api/users/route';
@@ -44,6 +45,32 @@ describe('orders API', () => {
     );
     expect(updated.status).toBe(200);
     expect(listEmails(db, { page: 1, pageSize: 5 }).total).toBe(1);
+  });
+
+  it('exports every order matching the filters, regardless of page size', async () => {
+    const cookie = await signIn();
+    const response = await exportOrdersCsv(
+      request('/api/orders/export?status=paid&page=2&pageSize=1', { cookie }),
+      noParams(),
+    );
+    const matchingOrders = await listOrders(
+      request('/api/orders?status=paid&pageSize=100', { cookie }),
+      noParams(),
+    );
+    const matchingPage = await matchingOrders.json();
+    const csv = await response.text();
+    const rows = csv.trim().split('\r\n');
+
+    expect(response.status).toBe(200);
+    expect(response.headers.get('content-type')).toContain('text/csv');
+    expect(response.headers.get('content-disposition')).toContain('orders.csv');
+    expect(rows).toHaveLength(matchingPage.total + 1);
+    expect(rows.slice(1).every((row) => row.includes(',"paid",'))).toBe(true);
+  });
+
+  it('requires a session to download order CSV', async () => {
+    const response = await exportOrdersCsv(request('/api/orders/export'), noParams());
+    expect(response.status).toBe(401);
   });
 
   it('validates input', async () => {

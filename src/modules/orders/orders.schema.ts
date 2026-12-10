@@ -5,9 +5,16 @@ import { paginationSchema } from '@/lib/pagination';
 export const ORDER_SORT_FIELDS = ['placedAt', 'total'] as const;
 
 export const listOrdersSchema = paginationSchema.extend({
+  search: z.string().trim().max(100).default(''),
+  status: z.preprocess(
+    (value) => (value === '' ? undefined : value),
+    z.enum(ORDER_STATUSES).optional(),
+  ),
   sort: z.enum(ORDER_SORT_FIELDS).default('placedAt'),
   direction: z.enum(['asc', 'desc']).default('desc'),
 });
+
+export const exportOrdersSchema = listOrdersSchema.omit({ page: true, pageSize: true });
 
 export const createOrderSchema = z.object({
   customerId: z.number().int().positive('Choose a customer.'),
@@ -25,4 +32,5 @@ export const createOrderSchema = z.object({
 export const updateOrderStatusSchema = z.object({ status: z.enum(ORDER_STATUSES) });
 
 export type ListOrdersInput = z.infer<typeof listOrdersSchema>;
+export type ExportOrdersInput = z.infer<typeof exportOrdersSchema>;
 export type CreateOrderInput = z.infer<typeof createOrderSchema>;

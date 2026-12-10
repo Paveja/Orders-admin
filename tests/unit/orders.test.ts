@@ -34,6 +34,36 @@ describe('listOrders', () => {
     );
     expect(totals).toEqual([...totals].sort((a, b) => a - b));
   });
+
+  it('filters by status before pagination and counts only matching orders', () => {
+    const allPaid = listOrders(db, query({ status: 'paid', pageSize: 100 }));
+    const firstPaid = listOrders(db, query({ status: 'paid', pageSize: 1 }));
+
+    expect(firstPaid.items).toHaveLength(1);
+    expect(firstPaid.total).toBe(allPaid.items.length);
+    expect(allPaid.items.every((order) => order.status === 'paid')).toBe(true);
+  });
+
+  it('treats an empty status as no filter', () => {
+    const order = listOrders(db, query({ pageSize: 100 })).items[0]!;
+    const result = listOrders(db, query({ search: order.orderNumber, status: '' }));
+
+    expect(result.items.map((item) => item.id)).toContain(order.id);
+  });
+
+  it('searches order numbers and customer details without case sensitivity', () => {
+    const order = listOrders(db, query({ pageSize: 100 })).items[0]!;
+    const terms = [
+      order.orderNumber.slice(-6).toLowerCase(),
+      order.customerName.split(' ')[0]!.toUpperCase(),
+      order.customerEmail.toUpperCase(),
+    ];
+
+    for (const search of terms) {
+      const result = listOrders(db, query({ search, pageSize: 100 }));
+      expect(result.items.some((item) => item.id === order.id)).toBe(true);
+    }
+  });
 });
 
 describe('createOrder', () => {

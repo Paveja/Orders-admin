@@ -23,6 +23,7 @@ export function getDashboard(db: Db) {
     recentOrders: findOrderPage(db, {
       page: 1,
       pageSize: 8,
+      search: '',
       sort: 'placedAt',
       direction: 'desc',
     }).items,

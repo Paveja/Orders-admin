@@ -1,8 +1,8 @@
-import { asc, count, desc, eq } from 'drizzle-orm';
+import { and, asc, count, desc, eq, or, sql } from 'drizzle-orm';
 import type { Db } from '@/db/client';
 import { customers, orderItems, orders, orderStatusEvents, users } from '@/db/schema';
 import { offsetOf } from '@/lib/pagination';
-import type { ListOrdersInput } from './orders.schema';
+import type { ExportOrdersInput, ListOrdersInput } from './orders.schema';
 
 const summaryColumns = {
   id: orders.id,
@@ -17,18 +17,50 @@ const summaryColumns = {
 
 const SORT_COLUMNS = { placedAt: orders.placedAt, total: orders.totalCents } as const;
 
-export function findOrderPage(db: Db, input: ListOrdersInput) {
+type OrderListInput = Pick<ExportOrdersInput, 'search' | 'status' | 'sort' | 'direction'>;
+
+function orderFilters(input: OrderListInput) {
+  return and(
+    input.status ? eq(orders.status, input.status) : undefined,
+    input.search
+      ? or(
+          sql`instr(lower(${orders.orderNumber}), lower(${input.search})) > 0`,
+          sql`instr(lower(${customers.name}), lower(${input.search})) > 0`,
+          sql`instr(lower(${customers.email}), lower(${input.search})) > 0`,
+        )
+      : undefined,
+  );
+}
+
+function orderListQuery(db: Db, input: OrderListInput) {
   const order = input.direction === 'asc' ? asc : desc;
-  const items = db
+  return db
     .select(summaryColumns)
     .from(orders)
     .innerJoin(customers, eq(customers.id, orders.customerId))
-    .orderBy(order(SORT_COLUMNS[input.sort]), order(orders.id))
+    .where(orderFilters(input))
+    .orderBy(order(SORT_COLUMNS[input.sort]), order(orders.id));
+}
+
+function orderCountQuery(db: Db, input: OrderListInput) {
+  return db
+    .select({ value: count() })
+    .from(orders)
+    .innerJoin(customers, eq(customers.id, orders.customerId))
+    .where(orderFilters(input));
+}
+
+export function findOrderPage(db: Db, input: ListOrdersInput) {
+  const items = orderListQuery(db, input)
     .limit(input.pageSize)
     .offset(offsetOf(input))
     .all();
-  const total = db.select({ value: count() }).from(orders).get()?.value ?? 0;
+  const total = orderCountQuery(db, input).get()?.value ?? 0;
   return { items, total };
+}
+
+export function findAllOrders(db: Db, input: ExportOrdersInput) {
+  return orderListQuery(db, input).all();
 }
 
 export function findOrderById(db: Db, id: number) {
